@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The White Gallery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0F1220;
+    --gold:#C9A961;
+    --gold-dim:#8B7340;
+    --paper:#E8E4DA;
+    --mute:#8A8A9A;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;background:#000}
+  body{font-family:'IBM Plex Mono',monospace;color:var(--paper)}
+  canvas{display:block}
+
+  /* ---------- START SCREEN ---------- */
+  #start{
+    position:fixed;inset:0;z-index:50;
+    background:radial-gradient(ellipse at 50% 40%, #14161f 0%, #000 70%);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;
+    transition:opacity .8s ease;
+  }
+  #start.gone{opacity:0;pointer-events:none}
+
+  .eyebrow{
+    font-size:11px;letter-spacing:.42em;text-transform:uppercase;
+    color:var(--gold);margin-bottom:28px;
+  }
+  h1{
+    font-family:'Syne',sans-serif;font-weight:400;
+    font-size:clamp(34px,7vw,74px);
+    letter-spacing:.16em;text-transform:uppercase;line-height:1.05;
+    color:#fff;
+  }
+  .rule{
+    width:180px;height:1px;margin:26px auto 22px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);
+  }
+  .sub{font-size:13px;letter-spacing:.22em;text-transform:uppercase;color:var(--mute)}
+
+  .keys{
+    margin:44px auto 40px;max-width:430px;width:100%;
+    border:1px solid rgba(201,169,97,.28);
+    background:rgba(255,255,255,.02);
+    padding:22px 26px;text-align:left;
+  }
+  .keys h2{
+    font-family:'IBM Plex Mono',monospace;font-weight:500;
+    font-size:10px;letter-spacing:.3em;text-transform:uppercase;
+    color:var(--gold);margin-bottom:16px;
+  }
+  .krow{
+    display:flex;justify-content:space-between;align-items:baseline;
+    gap:16px;padding:7px 0;font-size:12.5px;
+    border-bottom:1px dotted rgba(255,255,255,.07);
+  }
+  .krow:last-child{border-bottom:0}
+  .krow b{color:#fff;font-weight:500;letter-spacing:.08em;white-space:nowrap}
+  .krow span{color:var(--mute)}
+
+  #enter{
+    font-family:'Syne',sans-serif;font-weight:600;
+    font-size:14px;letter-spacing:.26em;text-transform:uppercase;
+    color:#fff;background:transparent;
+    border:1px solid rgba(255,255,255,.55);
+    padding:17px 44px;cursor:pointer;
+    transition:all .3s ease;
+  }
+  #enter:hover,#enter:focus-visible{
+    border-color:var(--gold);color:var(--gold);
+    box-shadow:0 0 34px rgba(201,169,97,.22);outline:none;
+  }
+  #enter:disabled{opacity:.35;cursor:progress}
+
+  #loadnote{margin-top:20px;font-size:11px;letter-spacing:.14em;color:var(--mute);min-height:16px}
+
+  /* ---------- IN-MUSEUM HUD ---------- */
+  .hud{position:fixed;z-index:20;pointer-events:none;opacity:0;transition:opacity .6s ease}
+  .hud.on{opacity:1}
+
+  #roomtag{
+    top:26px;left:26px;
+    border-left:2px solid var(--gold);
+    background:rgba(0,0,0,.55);
+    padding:10px 20px;
+    font-size:12px;letter-spacing:.28em;text-transform:uppercase;color:#fff;
+  }
+  #esctag{top:30px;right:26px;font-size:10px;letter-spacing:.2em;color:rgba(255,255,255,.42)}
+  #reticle{
+    top:50%;left:50%;transform:translate(-50%,-50%);
+    width:11px;height:11px;border:1px solid rgba(255,255,255,.5);border-radius:50%;
+  }
+  #pill{
+    bottom:28px;left:50%;transform:translateX(-50%);
+    background:rgba(0,0,0,.62);border:1px solid rgba(255,255,255,.09);
+    border-radius:999px;padding:11px 26px;
+    font-size:11.5px;letter-spacing:.1em;color:rgba(255,255,255,.8);
+    white-space:nowrap;
+  }
+  #pill i{color:var(--gold);font-style:normal;padding:0 8px}
+
+  /* ---------- ERROR BANNER ---------- */
+  #err{
+    position:fixed;left:0;right:0;bottom:0;z-index:99;
+    background:#3A0D0D;border-top:2px solid #E5484D;
+    color:#FFD9D9;font-size:12px;line-height:1.55;
+    padding:14px 20px;display:none;max-height:38vh;overflow:auto;
+    white-space:pre-wrap;
+  }
+  #err b{color:#fff;display:block;margin-bottom:6px;letter-spacing:.1em}
+</style>
+</head>
+<body>
+
+<!-- ============ START SCREEN ============ -->
+<div id="start">
+  <div class="eyebrow">Generative Art Exhibition</div>
+  <h1>The White Gallery</h1>
+  <div class="rule"></div>
+  <div class="sub">Two Rooms &middot; A Curated Collection</div>
+
+  <div class="keys">
+    <h2>How to move</h2>
+    <div class="krow"><b>Mouse</b><span>Look around</span></div>
+    <div class="krow"><b>W A S D</b><span>Walk</span></div>
+    <div class="krow"><b>Arrow keys</b><span>Walk</span></div>
+    <div class="krow"><b>Hold left mouse</b><span>Walk forward</span></div>
+    <div class="krow"><b>Shift</b><span>Move faster</span></div>
+    <div class="krow"><b>Esc</b><span>Release the mouse</span></div>
+  </div>
+
+  <button id="enter" disabled>Loading&hellip;</button>
+  <div id="loadnote">Preparing the gallery</div>
+</div>
+
+<!-- ============ HUD ============ -->
+<div class="hud" id="roomtag">Gallery One</div>
+<div class="hud" id="esctag">Esc releases mouse</div>
+<div class="hud" id="reticle"></div>
+<div class="hud" id="pill">
+  Mouse<i>&middot;</i>look around<i>&middot;</i>WASD<i>&middot;</i>walk<i>&middot;</i>Hold left mouse<i>&middot;</i>forward<i>&middot;</i>Shift<i>&middot;</i>faster
+</div>
+
+<div id="err"></div>
+
+<!-- Three.js r150 — a version that still ships a plain (non-module) build.
+     Do NOT bump this to r160+: the non-module build and the old
+     examples/js/ folder were both removed, which is what broke the
+     earlier attempts at this file. -->
+<script src="https://unpkg.com/three@0.150.1/build/three.min.js"></script>
+
+<script>
+/* =====================================================================
+   THE WHITE GALLERY  —  single-file 3D museum
+   ---------------------------------------------------------------------
+   >>> EDIT ONLY THIS BLOCK <<<
+   Put your real filenames in these two lists, in the order you want them
+   hung. Files must sit in the SAME folder as this index.html.
+   ===================================================================== */
+
+const GALLERY_ONE = {
+  room:  "Gallery One",
+  label: "Jack Adam Collection",
+  tool:  "TBD",                                // fill in the generator/tool used
+  files: [
+    "Jack_Adam_1.png",
+    "Jack_Adam_2.png",
+    "Jack_Adam_3.png",
+    "Jack_Adam_4.png",
+    "Jack_Adam_5.png",
+    "Jack_Adam_6.png"
+  ]
+};
+
+const GALLERY_TWO = {
+  room:  "Gallery Two",
+  label: "Pal Pokemon Collection",
+  tool:  "TBD",                                // fill in the generator/tool used
+  files: [
+    "Pal_Pokemon_1.png",
+    "Pal_Pokemon_2.png",
+    "Pal_Pokemon_5.png",
+    "Pal_Pokemon_7.png"
+  ]
+};
+
+/* Optional: hand-written titles/descriptions. Key = exact filename.
+   Anything not listed here gets an auto title from the filename. */
+const NOTES = {
+  "Jack_Adam_1.png": { title:"Solar Arcade", desc:"A vivid retro-futuristic cityscape alive with neon geometry." },
+  "Jack_Adam_2.png": { title:"Monochrome Horizon", desc:"A quiet study in light and shadow across a modern digital skyline." },
+  "Jack_Adam_3.png": { title:"Chromatic Drift", desc:"Layered textures and bold color planes evoke motion in stillness." },
+  "Jack_Adam_4.png": { title:"Architectural Pulse", desc:"A crisp urban structure glows like circuitry in a nighttime gallery." },
+  "Jack_Adam_5.png": { title:"Luminous Passage", desc:"An elevated corridor of glass and gold opens into a futuristic interior." },
+  "Jack_Adam_6.png": { title:"Quiet Alloy", desc:"A polished, metallic composition that balances warmth with industrial calm." },
+  "Pal_Pokemon_1.png": { title:"Pal Sprite", desc:"A playful creature rendered in soft pastel shapes and curious charm." },
+  "Pal_Pokemon_2.png": { title:"Pocket Companion", desc:"A friendly mascot stands ready in a vibrant fantasy landscape." },
+  "Pal_Pokemon_5.png": { title:"Electric Bloom", desc:"Sharp neon energy pulses around a petal-like Pokémon silhouette." },
+  "Pal_Pokemon_7.png": { title:"Mystic Tamer", desc:"A whimsical character combines bold color with a sense of adventure." }
+};
+
+/* ===================================================================== */
+/*  Nothing below here needs editing.                                    */
+/* ===================================================================== */
+
+/* ---------- surface errors on screen, not just the console ---------- */
+const errBox = document.getElementById('err');
+function showError(msg){
+  errBox.style.display = 'block';
+  errBox.innerHTML = '<b>Something went wrong</b>' + msg;
+  console.error(msg);
+}
+window.addEventListener('error', e => showError(e.message + '\n' + (e.filename||'') + ':' + (e.lineno||'')));
+
+if (typeof THREE === 'undefined'){
+  showError("Three.js did not load. Check your internet connection, then reload.\nIf you are offline, download three.min.js and point the <script> tag at the local copy.");
+  throw new Error('THREE missing');
+}
+
+/* ---------- version-proof colour space helpers ---------- */
+function setRendererColorSpace(r){
+  if ('outputColorSpace' in r && THREE.SRGBColorSpace) r.outputColorSpace = THREE.SRGBColorSpace;
+  else if (THREE.sRGBEncoding) r.outputEncoding = THREE.sRGBEncoding;
+}
+function setTextureColorSpace(t){
+  if ('colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+  else if (THREE.sRGBEncoding) t.encoding = THREE.sRGBEncoding;
+}
+
+/* =====================  SCENE  ===================== */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x05060B);
+scene.fog = new THREE.Fog(0x05060B, 22, 62);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth/innerHeight, 0.1, 200);
+const EYE = 1.7;
+camera.position.set(0, EYE, 2.2);
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+setRendererColorSpace(renderer);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Pin the legacy lighting model. Newer Three.js versions reinterpret light
+// intensity in physical units, which would blow every value below out.
+if ('useLegacyLights' in renderer) renderer.useLegacyLights = true;
+else if ('physicallyCorrectLights' in renderer) renderer.physicallyCorrectLights = false;
+document.body.appendChild(renderer.domElement);
+
+/* =====================  MATERIALS  ===================== */
+const MAT = {
+  wall:  new THREE.MeshStandardMaterial({ color:0x0F1220, roughness:0.94, metalness:0.02 }),
+  floor: new THREE.MeshStandardMaterial({ color:0x0A0A12, roughness:0.38, metalness:0.24 }),
+  ceil:  new THREE.MeshStandardMaterial({ color:0x080910, roughness:1.0 }),
+  gold:  new THREE.MeshStandardMaterial({ color:0xC9A961, roughness:0.28, metalness:0.92 }),
+  bulb:  new THREE.MeshBasicMaterial({ color:0xFFE9C4 })
+};
+
+/* =====================  GEOMETRY HELPERS  ===================== */
+const WALL_H = 5;
+const WALL_T = 0.3;
+const TRIM_H = 0.14;
+const colliders = [];   // {minX,maxX,minZ,maxZ}
+
+/* Build a wall slab centred at (cx,cz), plus gold trim top and bottom. */
+function addWall(cx, cz, w, d){
+  const wall = new THREE.Mesh(new THREE.BoxGeometry(w, WALL_H, d), MAT.wall);
+  wall.position.set(cx, WALL_H/2, cz);
+  wall.receiveShadow = true;
+  scene.add(wall);
+
+  // gold trim: slightly wider than the wall so it reads as a lip
+  const tw = w + 0.02, td = d + 0.06;
+  [TRIM_H/2 + 0.01, WALL_H - TRIM_H/2 - 0.01].forEach(y => {
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(tw, TRIM_H, td), MAT.gold);
+    trim.position.set(cx, y, cz);
+    scene.add(trim);
+  });
+
+  colliders.push({
+    minX: cx - w/2, maxX: cx + w/2,
+    minZ: cz - d/2, maxZ: cz + d/2
+  });
+}
+
+function addFloorAndCeiling(minX, maxX, minZ, maxZ){
+  const w = maxX - minX, d = maxZ - minZ;
+  const cx = (minX + maxX)/2, cz = (minZ + maxZ)/2;
+
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.floor);
+  floor.rotation.x = -Math.PI/2;
+  floor.position.set(cx, 0, cz);
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(w, d), MAT.ceil);
+  ceil.rotation.x = Math.PI/2;
+  ceil.position.set(cx, WALL_H, cz);
+  scene.add(ceil);
+}
+
+/* Warm dome light hanging from the ceiling. */
+function addDomeLight(x, z){
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 18, 14), MAT.bulb);
+  bulb.position.set(x, WALL_H - 0.34, z);
+  scene.add(bulb);
+
+  const glow = new THREE.PointLight(0xFFD9A8, 1.15, 17, 2);
+  glow.position.set(x, WALL_H - 0.5, z);
+  scene.add(glow);
+}
+
+/* =====================  ROOM LAYOUT  =====================
+   Gallery One  : x -15..15,  z -5..5     (long straight-wall hall)
+   Gallery Two  : x  15..30,  z -7.5..7.5 (corner configuration)
+   Doorway      : in the x=15 wall, z -1.5..1.5
+   ========================================================= */
+
+// --- Gallery One ---
+addFloorAndCeiling(-15, 15, -5, 5);
+addWall(  0, -5, 30.3, WALL_T);          // long art wall
+addWall(  0,  5, 30.3, WALL_T);          // opposite wall
+addWall(-15,  0, WALL_T, 10.3);          // far end
+addWall( 15, -3.25, WALL_T, 3.5);        // doorway wall, lower half
+addWall( 15,  3.25, WALL_T, 3.5);        // doorway wall, upper half
+[-11, -4, 4, 11].forEach(x => addDomeLight(x, 0));
+
+// --- Gallery Two ---
+addFloorAndCeiling(15, 30, -7.5, 7.5);
+addWall(22.5, -7.5, 15.3, WALL_T);       // corner wall A
+addWall(30,    0,   WALL_T, 15.3);       // corner wall B
+addWall(22.5,  7.5, 15.3, WALL_T);       // back wall
+addWall(15,   -6.25, WALL_T, 2.5);       // connector, lower
+addWall(15,    6.25, WALL_T, 2.5);       // connector, upper
+[[19,-3.5],[26,-3.5],[19,3.5],[26,3.5]].forEach(p => addDomeLight(p[0], p[1]));
+
+/* =====================  AMBIENT LIGHT  ===================== */
+scene.add(new THREE.AmbientLight(0x22242E, 1.5));
+scene.add(new THREE.HemisphereLight(0x3A3F55, 0x0A0A10, 0.55));
+
+/* =====================  LABEL PLATE (canvas texture)  ===================== */
+function makeLabelTexture(title, desc, tool){
+  const W = 1024, H = 200;
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d');
+
+  g.fillStyle = '#12131C';
+  g.fillRect(0,0,W,H);
+  g.fillStyle = '#C9A961';
+  g.fillRect(0,0,6,H);                                  // gold edge
+
+  g.textBaseline = 'alphabetic';
+  g.fillStyle = '#FFFFFF';
+  g.font = '600 46px Syne, Helvetica, Arial, sans-serif';
+  g.fillText(title.slice(0, 30), 38, 62);
+
+  g.fillStyle = '#9A9AAA';
+  g.font = '300 27px "IBM Plex Mono", monospace';
+  g.fillText(desc.slice(0, 62), 38, 108);
+
+  g.fillStyle = '#C9A961';
+  g.font = '400 24px "IBM Plex Mono", monospace';
+  g.fillText(tool.slice(0, 52), 38, 156);
+
+  const tex = new THREE.CanvasTexture(c);
+  setTextureColorSpace(tex);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/* Fallback swatch so a missing file still shows a framed panel. */
+function makePlaceholderTexture(name){
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 340;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0,0,512,340);
+  grad.addColorStop(0,'#2A2E3E'); grad.addColorStop(1,'#15171F');
+  g.fillStyle = grad; g.fillRect(0,0,512,340);
+  g.strokeStyle = '#C9A961'; g.lineWidth = 3;
+  g.strokeRect(14,14,484,312);
+  g.fillStyle = '#8A8A9A';
+  g.font = '20px monospace'; g.textAlign = 'center';
+  g.fillText('image not found', 256, 160);
+  g.font = '15px monospace'; g.fillStyle = '#5F5F70';
+  g.fillText(name.slice(0,38), 256, 190);
+  const tex = new THREE.CanvasTexture(c);
+  setTextureColorSpace(tex);
+  return tex;
+}
+
+/* =====================  TITLE FROM FILENAME  ===================== */
+function autoTitle(file){
+  return file
+    .replace(/\.[^.]+$/, '')
+    .replace(/^(Jack_Adam|Pal_pokemon)[_-]*/i, '')
+    .replace(/^\d+[_-]*/, '')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, ch => ch.toUpperCase()) || 'Untitled';
+}
+
+/* =====================  ARTWORK BUILDER  =====================
+   One group per piece: gold frame slab + photo panel + label plate.
+   The label sits INSIDE the frame's lower band, so it never floats.
+   ============================================================= */
+const FRAME_W = 3.0, FRAME_H = 2.85, FRAME_D = 0.13;
+const ART_MAX_W = 2.56, ART_MAX_H = 1.78;
+const loader = new THREE.TextureLoader();
+let pending = 0, failed = 0, hung = 0;
+
+function hangArtwork(cfg){
+  const { file, collection, x, y, z, faceY } = cfg;
+  const note  = NOTES[file] || {};
+  const title = note.title || autoTitle(file);
+  const desc  = note.desc  || ('From the ' + collection.label + '.');
+
+  const group = new THREE.Group();
+  group.position.set(x, y, z);
+  group.rotation.y = faceY;
+
+  // 1. gold frame slab
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W, FRAME_H, FRAME_D), MAT.gold);
+  frame.castShadow = true;
+  group.add(frame);
+
+  // 2. dark inner mat, so the photo reads as recessed
+  const mat = new THREE.Mesh(
+    new THREE.PlaneGeometry(FRAME_W - 0.16, FRAME_H - 0.16),
+    new THREE.MeshStandardMaterial({ color:0x0B0C13, roughness:0.9 })
+  );
+  mat.position.z = FRAME_D/2 + 0.005;
+  group.add(mat);
+
+  // 3. photo panel — sized once the texture reports its aspect
+  const panelMat = new THREE.MeshStandardMaterial({ color:0xFFFFFF, roughness:0.62 });
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(ART_MAX_W, ART_MAX_H), panelMat);
+  panel.position.set(0, 0.36, FRAME_D/2 + 0.02);
+  group.add(panel);
+
+  function fitPanel(tex){
+    const img = tex.image;
+    const aspect = (img && img.width && img.height) ? img.width/img.height : ART_MAX_W/ART_MAX_H;
+    let w = ART_MAX_W, h = ART_MAX_W / aspect;
+    if (h > ART_MAX_H){ h = ART_MAX_H; w = ART_MAX_H * aspect; }
+    panel.geometry.dispose();
+    panel.geometry = new THREE.PlaneGeometry(w, h);
+    panelMat.map = tex;
+    panelMat.needsUpdate = true;
+  }
+
+  pending++;
+  loader.load(
+    file,
+    tex => {
+      setTextureColorSpace(tex);
+      tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+      fitPanel(tex);
+      hung++; pending--;
+      console.log('loaded:', file);
+      reportProgress();
+    },
+    undefined,
+    () => {
+      fitPanel(makePlaceholderTexture(file));
+      failed++; pending--;
+      console.warn('MISSING:', file, '- check the filename and that it sits next to index.html');
+      reportProgress();
+    }
+  );
+
+  // 4. label plate, inside the frame's lower band
+  const plate = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.56, 0.5),
+    new THREE.MeshBasicMaterial({ map: makeLabelTexture(title, desc, collection.tool) })
+  );
+  plate.position.set(0, -1.02, FRAME_D/2 + 0.02);
+  group.add(plate);
+
+  scene.add(group);
+
+  // 5. picture light
+  const spot = new THREE.SpotLight(0xFFE4B5, 2.4, 9, 0.42, 0.55, 1.4);
+  const fwd = new THREE.Vector3(0, 0, 1).applyEuler(new THREE.Euler(0, faceY, 0));
+  spot.position.set(x + fwd.x * 1.5, WALL_H - 0.55, z + fwd.z * 1.5);
+  spot.target.position.set(x, y + 0.3, z);
+  scene.add(spot);
+  scene.add(spot.target);
+}
+
+/* =====================  HANG THE COLLECTIONS  ===================== */
+const ART_Y = 2.35;
+
+// Gallery One: every Jack_Adam piece along the long z = -5 wall, in order.
+(function hangGalleryOne(){
+  const files = GALLERY_ONE.files;
+  const n = files.length;
+  if (!n) return;
+  const span = 25;                      // usable wall length
+  files.forEach((file, i) => {
+    const x = -span/2 + span * (i + 0.5) / n;
+    hangArtwork({
+      file, collection: GALLERY_ONE,
+      x, y: ART_Y, z: -5 + WALL_T/2 + 0.02,
+      faceY: 0                          // faces +z, into the room
+    });
+  });
+})();
+
+// Gallery Two: split the Pal_pokemon pieces across the two walls that
+// meet at the (30, -7.5) corner, so the viewer turns to follow them.
+(function hangGalleryTwo(){
+  const files = GALLERY_TWO.files;
+  const n = files.length;
+  if (!n) return;
+  const half = Math.ceil(n / 2);
+  const wallA = files.slice(0, half);   // z = -7.5 wall, faces +z
+  const wallB = files.slice(half);      // x =  30  wall, faces -x
+
+  const spanA = 11;
+  wallA.forEach((file, i) => {
+    const x = 22.5 - spanA/2 + spanA * (i + 0.5) / wallA.length;
+    hangArtwork({
+      file, collection: GALLERY_TWO,
+      x, y: ART_Y, z: -7.5 + WALL_T/2 + 0.02,
+      faceY: 0
+    });
+  });
+
+  const spanB = 11;
+  wallB.forEach((file, i) => {
+    const z = -spanB/2 + spanB * (i + 0.5) / wallB.length;
+    hangArtwork({
+      file, collection: GALLERY_TWO,
+      x: 30 - WALL_T/2 - 0.02, y: ART_Y, z,
+      faceY: -Math.PI/2
+    });
+  });
+})();
+
+/* =====================  LOADING GATE  ===================== */
+const startEl  = document.getElementById('start');
+const enterBtn = document.getElementById('enter');
+const loadNote = document.getElementById('loadnote');
+const total    = GALLERY_ONE.files.length + GALLERY_TWO.files.length;
+
+function reportProgress(){
+  const done = hung + failed;
+  loadNote.textContent = 'Artwork ' + done + ' of ' + total;
+  if (pending === 0) unlockEntry();
+}
+
+function unlockEntry(){
+  enterBtn.disabled = false;
+  enterBtn.textContent = 'Click to enter';
+  if (failed > 0){
+    loadNote.innerHTML = hung + ' hung &middot; ' + failed + ' missing (see console)';
+    showError(
+      failed + ' image file(s) could not be found. Those frames show a placeholder.\n\n' +
+      'Check that:\n' +
+      '  1. The filenames in the GALLERY_ONE / GALLERY_TWO lists match your files exactly, including capitals and extension.\n' +
+      '  2. The images sit in the same folder as index.html.\n' +
+      '  3. You opened this over http:// (a local server or GitHub Pages), not file://.\n\n' +
+      'Open the console for the exact filenames.'
+    );
+  } else {
+    loadNote.textContent = hung + ' works hung across two rooms';
+  }
+  console.log('READY —', GALLERY_ONE.files.length, 'Jack_Adam,',
+              GALLERY_TWO.files.length, 'Pal_pokemon |', hung, 'loaded,', failed, 'missing');
+}
+
+if (total === 0){ loadNote.textContent = 'No filenames listed yet'; unlockEntry(); }
+setTimeout(() => { if (enterBtn.disabled) unlockEntry(); }, 9000);   // never trap the user
+
+/* =====================  POINTER-LOCK LOOK CONTROLS  =====================
+   Hand-rolled on purpose. Three.js removed examples/js/ in r148, so the
+   old PointerLockControls script tag is a 404 and takes the page with it.
+   ======================================================================= */
+let locked = false;
+const euler = new THREE.Euler(0, 0, 0, 'YXZ');
+const PITCH_CAP = Math.PI/2 - 0.05;
+
+renderer.domElement.addEventListener('click', () => {
+  if (!startEl.classList.contains('gone')) return;
+  if (!locked) renderer.domElement.requestPointerLock();
+});
+
+document.addEventListener('pointerlockchange', () => {
+  locked = (document.pointerLockElement === renderer.domElement);
+});
+
+document.addEventListener('mousemove', e => {
+  if (!locked) return;
+  euler.setFromQuaternion(camera.quaternion);
+  euler.y -= e.movementX * 0.0022;
+  euler.x -= e.movementY * 0.0022;
+  euler.x = Math.max(-PITCH_CAP, Math.min(PITCH_CAP, euler.x));
+  camera.quaternion.setFromEuler(euler);
+});
+
+/* =====================  MOVEMENT  ===================== */
+const key = Object.create(null);
+let mouseWalk = false;
+
+addEventListener('keydown', e => { key[e.code] = true;  if (e.code === 'Space') e.preventDefault(); });
+addEventListener('keyup',   e => { key[e.code] = false; });
+addEventListener('mousedown', e => { if (e.button === 0 && locked) mouseWalk = true; });
+addEventListener('mouseup',   e => { if (e.button === 0) mouseWalk = false; });
+addEventListener('blur', () => { for (const k in key) key[k] = false; mouseWalk = false; });
+
+const RADIUS = 0.42;
+
+/* Reject a candidate position if it lands inside any wall slab. */
+function blocked(x, z){
+  for (let i = 0; i < colliders.length; i++){
+    const c = colliders[i];
+    if (x > c.minX - RADIUS && x < c.maxX + RADIUS &&
+        z > c.minZ - RADIUS && z < c.maxZ + RADIUS) return true;
+  }
+  return false;
+}
+
+const forward = new THREE.Vector3();
+const strafe  = new THREE.Vector3();
+const UP      = new THREE.Vector3(0, 1, 0);
+
+function move(dt){
+  let f = 0, s = 0;
+  if (key.KeyW || key.ArrowUp    || mouseWalk) f += 1;
+  if (key.KeyS || key.ArrowDown)               f -= 1;
+  if (key.KeyA || key.ArrowLeft)               s -= 1;
+  if (key.KeyD || key.ArrowRight)              s += 1;
+  if (!f && !s) return;
+
+  const speed = (key.ShiftLeft || key.ShiftRight) ? 8.4 : 4.2;
+
+  camera.getWorldDirection(forward);
+  forward.y = 0; forward.normalize();
+  // cross(forward, up) points to the camera's right, so no negation here
+  strafe.copy(forward).cross(UP).normalize();
+
+  const dx = (forward.x * f + strafe.x * s);
+  const dz = (forward.z * f + strafe.z * s);
+  const len = Math.hypot(dx, dz) || 1;
+  const stepX = (dx / len) * speed * dt;
+  const stepZ = (dz / len) * speed * dt;
+
+  // resolve each axis separately so you slide along walls instead of sticking
+  const p = camera.position;
+  if (!blocked(p.x + stepX, p.z)) p.x += stepX;
+  if (!blocked(p.x, p.z + stepZ)) p.z += stepZ;
+  p.y = EYE;
+}
+
+/* =====================  ROOM NAME IN THE HUD  ===================== */
+const roomTag = document.getElementById('roomtag');
+let currentRoom = '';
+function updateRoomTag(){
+  const inTwo = camera.position.x > 15.2;
+  const c = inTwo ? GALLERY_TWO : GALLERY_ONE;
+  const text = c.room + ' \u2014 ' + c.label;
+  if (text !== currentRoom){ currentRoom = text; roomTag.textContent = text; }
+}
+
+/* =====================  ENTER THE MUSEUM  ===================== */
+enterBtn.addEventListener('click', () => {
+  startEl.classList.add('gone');
+  document.querySelectorAll('.hud').forEach(el => el.classList.add('on'));
+  camera.position.set(-13, EYE, 2.2);
+  euler.set(0, -Math.PI/2 + 0.35, 0);        // face down the long art wall
+  camera.quaternion.setFromEuler(euler);
+  // synchronous: pointer lock must happen inside the click's user gesture
+  try { renderer.domElement.requestPointerLock(); }
+  catch (e) { console.warn('Pointer lock refused; click the gallery to look around.'); }
+});
+
+/* =====================  RENDER LOOP  ===================== */
+const clock = new THREE.Clock();
+function tick(){
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  move(dt);
+  updateRoomTag();
+  renderer.render(scene, camera);
+}
+tick();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
